@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>صراحة — عالوتر الحساس</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" defer></script>
   <style>
     :root {
@@ -1510,12 +1511,24 @@
   <div class="modal-backdrop" id="onlineModal">
     <div class="modal-card">
       <h2>اللعب على جهازين أونلاين 🌐</h2>
-      <p>اتصلوا مباشرة عن بُعد عبر WebRTC بدون تسجيل حساب. شخص بينشئ غرفة ويبعت الكود للتاني.</p>
+      <p>اتصال لحظي عبر <strong>Supabase Realtime</strong> (الأثبت لشبكات الموبايل وسوريا) أو WebRTC. شخص بينشئ غرفة ويبعت الكود للتاني.</p>
 
       <div class="field-group">
         <label for="onlineMyName">اسمك بهالغرفة</label>
         <input type="text" class="text-input" id="onlineMyName" maxlength="20" placeholder="مثلاً: يوسف أو ماسة" />
       </div>
+
+      <details style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:12px;padding:8px 10px;font-size:0.78rem;">
+        <summary style="cursor:pointer;font-weight:700;color:#6ee7b7;">⚡ إعداد سيرفر Supabase (الأثبت لسوريا بدون فصل)</summary>
+        <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+          <input type="text" class="text-input" id="sbUrlInput" placeholder="https://xxxx.supabase.co" style="direction:ltr;font-size:0.76rem;padding:7px 10px;" />
+          <input type="text" class="text-input" id="sbKeyInput" placeholder="anon public key" style="direction:ltr;font-size:0.76rem;padding:7px 10px;" />
+          <div style="display:flex;gap:6px;align-items:center;justify-content:space-between;">
+            <span id="sbConfigBadge" style="font-size:0.7rem;color:var(--text-muted);">اختياري — إذا ما أضفته يشتغل WebRTC</span>
+            <button type="button" class="btn-secondary" id="btnSaveSb" style="padding:5px 12px;font-size:0.74rem;">حفظ السيرفر</button>
+          </div>
+        </div>
+      </details>
 
       <div class="room-tabs">
         <button type="button" class="room-tab active" id="tabCreateRoom">إنشاء غرفة</button>
@@ -1652,8 +1665,28 @@
       let replyTo = null; // { id, senderName, text }
       let openReactMsgId = null;
 
-      // Online WebRTC (PeerJS) state
+      // === ضع رابط ومفتاح Supabase هنا ليكون ثابتاً بالملف لكل من يفتح الرابط ===
+      const DEFAULT_SUPABASE_URL = "https://aagyackrmximyvrjlchf.supabase.co";
+      const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_b7p-ElrNv_KXXf_anorR9g_TRm9NI6P";
+      const SB_CONFIG_KEY = "saraha_sb_config_v1";
+
+      function getSupabaseConfig() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || "{}");
+          return {
+            url: (saved.url || DEFAULT_SUPABASE_URL || "").trim().replace(/\/rest\/v1\/?$/i, ""),
+            key: (saved.key || DEFAULT_SUPABASE_ANON_KEY || "").trim()
+          };
+        } catch {
+          return { url: DEFAULT_SUPABASE_URL.trim(), key: DEFAULT_SUPABASE_ANON_KEY.trim() };
+        }
+      }
+
+      // Online Realtime state (Supabase preferred, PeerJS fallback)
       const ROOM_PREFIX = "saraha-sens-2026-";
+      let sbClient = null;
+      let sbChannel = null;
+      let transport = null; // "supabase" | "peerjs" | null
       let peer = null;
       let conn = null;
       let onlineMode = false;
@@ -1674,7 +1707,9 @@
       };
 
       function isOnlineConnected() {
-        return onlineMode && conn && conn.open;
+        if (!onlineMode) return false;
+        if (transport === "supabase") return !!sbChannel;
+        return !!(conn && conn.open);
       }
 
       function setOnlineUIStatus(text, kind = "") {
@@ -1735,12 +1770,15 @@
       }
 
       function sendPacket(payload) {
-        if (isOnlineConnected()) {
-          try {
+        if (!isOnlineConnected()) return;
+        try {
+          if (transport === "supabase" && sbChannel) {
+            sbChannel.send({ type: "broadcast", event: "saraha", payload });
+          } else if (conn && conn.open) {
             conn.send(payload);
-          } catch {
-            showToast("تعذّر إرسال البيانات للطرف التاني");
           }
+        } catch {
+          showToast("تعذّر إرسال البيانات للطرف التاني");
         }
       }
 
@@ -1749,6 +1787,11 @@
         clearInterval(keepaliveTimer);
         joinTimeoutTimer = null;
         keepaliveTimer = null;
+        if (sbChannel && sbClient) {
+          try { sbClient.removeChannel(sbChannel); } catch {}
+        }
+        sbChannel = null;
+        transport = null;
         try { if (conn) conn.close(); } catch {}
         try { if (peer) peer.destroy(); } catch {}
         conn = null;
@@ -1762,12 +1805,155 @@
         if (!silent) showToast("تم فصل الاتصال والرجوع للوضع المحلي");
       }
 
+      function handleIncomingData(data) {
+        if (!data || typeof data !== "object") return;
+        if (data.type === "ping") return;
+        if (data.type === "hello") {
+          const otherRole = data.role === "p1" ? "p1" : "p2";
+          if (otherRole === localRole && transport === "supabase") return;
+          const joinedName = String(data.name || (otherRole === "p1" ? "يوسف" : "ماسة")).slice(0, 20);
+          state.names[otherRole] = joinedName;
+          saveState();
+          addSystemMessage(`✅ انضمّ ${joinedName} إلى الغرفة — صرتوا متصلين مباشرة!`);
+          playTone("send");
+          try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch {}
+          showToast(`✅ انضمّ ${joinedName} إلى الغرفة!`);
+          updateOnlineBadges();
+          renderNamesAndTurn();
+          renderChat();
+          if (localRole === "p1") {
+            sendPacket({
+              type: "sync_init",
+              names: state.names,
+              messages: state.messages,
+              askedIds: state.askedIds,
+              customQuestions: state.customQuestions
+            });
+          }
+        } else if (data.type === "sync_init" && localRole === "p2") {
+          if (data.names) {
+            state.names.p1 = data.names.p1 || state.names.p1;
+          }
+          if (Array.isArray(data.messages) && state.messages.length === 0) {
+            state.messages = data.messages;
+          }
+          if (Array.isArray(data.askedIds)) {
+            state.askedIds = Array.from(new Set([...state.askedIds, ...data.askedIds]));
+          }
+          if (Array.isArray(data.customQuestions)) {
+            data.customQuestions.forEach(q => {
+              if (!state.customQuestions.some(x => x.id === q.id)) state.customQuestions.unshift(q);
+            });
+          }
+          saveState();
+          renderAll();
+          updateOnlineBadges();
+        } else if (data.type === "message" && data.msg) {
+          if (!state.messages.some(m => m.id === data.msg.id)) {
+            state.messages.push(data.msg);
+            if (data.qid && !state.askedIds.includes(data.qid)) {
+              state.askedIds.push(data.qid);
+            }
+            saveState();
+            playTone("send");
+            renderProgress();
+            renderActiveQuestion();
+            renderMiniList();
+            renderChat();
+            if (window.innerWidth <= 860) {
+              showToast(data.msg.type === "question" ? "وصلك سؤال صراحة جديد 🔥" : "رسالة جديدة 💬");
+            }
+          }
+          document.getElementById("typingPill").classList.remove("show");
+        } else if (data.type === "react") {
+          const msg = state.messages.find(m => m.id === data.mid);
+          if (msg) {
+            msg.reactions = msg.reactions || {};
+            msg.reactions[data.emoji] = (msg.reactions[data.emoji] || 0) + 1;
+            saveState();
+            renderChat();
+          }
+        } else if (data.type === "custom_q" && data.q) {
+          if (!state.customQuestions.some(x => x.id === data.q.id)) {
+            state.customQuestions.unshift(data.q);
+            saveState();
+            renderProgress();
+            renderMiniList();
+            showToast("الطرف التاني أضاف سؤال خاص ✨");
+          }
+        } else if (data.type === "presence_ping") {
+          const fromName = String(data.name || (localRole === "p1" ? state.names.p2 : state.names.p1));
+          addSystemMessage(`👋 ${fromName} أرسل إشارة حضور: أنا موجود/ة وجاهز/ة للّعب!`);
+          playTone("send");
+          try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch {}
+          showToast(`👋 ${fromName} جاهز/ة هنا!`);
+        } else if (data.type === "typing") {
+          const pill = document.getElementById("typingPill");
+          const partnerName = localRole === "p1" ? state.names.p2 : state.names.p1;
+          pill.textContent = `${partnerName} يكتب الآن...`;
+          pill.classList.add("show");
+          clearTimeout(typingTimer);
+          typingTimer = setTimeout(() => pill.classList.remove("show"), 2000);
+        }
+      }
+
+      function connectSupabaseRoom(code, role) {
+        const cfg = getSupabaseConfig();
+        if (!cfg.url || !cfg.key || !window.supabase || !window.supabase.createClient) {
+          return false;
+        }
+        disconnectOnline(true);
+        currentRoomCode = code;
+        localRole = role;
+        state.activeSender = role;
+        transport = "supabase";
+        const myName = document.getElementById("onlineMyName").value.trim() || state.names[role] || (role === "p1" ? "يوسف" : "ماسة");
+        state.names[role] = myName;
+        saveState();
+
+        setOnlineUIStatus(`جاري الاتصال بسيرفر Supabase (غرفة ${code})...`);
+        try {
+          sbClient = window.supabase.createClient(cfg.url, cfg.key);
+          sbChannel = sbClient.channel(`saraha_room_${code}`, {
+            config: { broadcast: { self: false } }
+          });
+
+          sbChannel
+            .on("broadcast", { event: "saraha" }, ({ payload }) => handleIncomingData(payload))
+            .subscribe(status => {
+              if (status === "SUBSCRIBED") {
+                onlineMode = true;
+                if (role === "p1") {
+                  document.getElementById("hostCodeValue").textContent = code;
+                  document.getElementById("hostCodeBox").style.display = "flex";
+                }
+                sendPacket({ type: "hello", role, name: myName });
+                updateOnlineBadges();
+                renderChat();
+                playTone("send");
+                setOnlineUIStatus(`✅ متصل عبر Supabase! الغرفة: ${code} — ابعثوا الكود لبعض وابدأوا فوراً.`, "ok");
+                showToast(role === "p1" ? `الغرفة ${code} جاهزة على Supabase!` : `دخلت الغرفة ${code} بنجاح!`);
+                if (role === "p2") {
+                  setTimeout(() => document.getElementById("onlineModal").classList.remove("open"), 800);
+                }
+              } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                setOnlineUIStatus("فشل الاتصال بـ Supabase — تأكد من صحة الرابط والمفتاح العام (anon key).", "err");
+              }
+            });
+          return true;
+        } catch {
+          setOnlineUIStatus("تعذّر تشغيل اتصال Supabase — تأكد من الرابط والمفتاح.", "err");
+          return false;
+        }
+      }
+
       function wireConnection(activeConn, role) {
         conn = activeConn;
         localRole = role;
         state.activeSender = role;
 
         const onOpen = () => {
+          transport = "peerjs";
           clearTimeout(joinTimeoutTimer);
           clearInterval(keepaliveTimer);
           keepaliveTimer = setInterval(() => {
@@ -1796,96 +1982,7 @@
           activeConn.on("open", onOpen);
         }
 
-        activeConn.on("data", data => {
-          if (!data || typeof data !== "object") return;
-          if (data.type === "ping") return;
-          if (data.type === "hello") {
-            const otherRole = data.role === "p1" ? "p1" : "p2";
-            const joinedName = String(data.name || (otherRole === "p1" ? "يوسف" : "ماسة")).slice(0, 20);
-            state.names[otherRole] = joinedName;
-            saveState();
-            addSystemMessage(`✅ انضمّ ${joinedName} إلى الغرفة — صرتوا متصلين مباشرة!`);
-            playTone("send");
-            try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch {}
-            showToast(`✅ انضمّ ${joinedName} إلى الغرفة!`);
-            updateOnlineBadges();
-            renderNamesAndTurn();
-            renderChat();
-            if (localRole === "p1") {
-              sendPacket({
-                type: "sync_init",
-                names: state.names,
-                messages: state.messages,
-                askedIds: state.askedIds,
-                customQuestions: state.customQuestions
-              });
-            }
-          } else if (data.type === "sync_init" && localRole === "p2") {
-            if (data.names) {
-              state.names.p1 = data.names.p1 || state.names.p1;
-            }
-            if (Array.isArray(data.messages) && state.messages.length === 0) {
-              state.messages = data.messages;
-            }
-            if (Array.isArray(data.askedIds)) {
-              state.askedIds = Array.from(new Set([...state.askedIds, ...data.askedIds]));
-            }
-            if (Array.isArray(data.customQuestions)) {
-              data.customQuestions.forEach(q => {
-                if (!state.customQuestions.some(x => x.id === q.id)) state.customQuestions.unshift(q);
-              });
-            }
-            saveState();
-            renderAll();
-            updateOnlineBadges();
-          } else if (data.type === "message" && data.msg) {
-            if (!state.messages.some(m => m.id === data.msg.id)) {
-              state.messages.push(data.msg);
-              if (data.qid && !state.askedIds.includes(data.qid)) {
-                state.askedIds.push(data.qid);
-              }
-              saveState();
-              playTone("send");
-              renderProgress();
-              renderActiveQuestion();
-              renderMiniList();
-              renderChat();
-              if (window.innerWidth <= 860) {
-                showToast(data.msg.type === "question" ? "وصلك سؤال صراحة جديد 🔥" : "رسالة جديدة 💬");
-              }
-            }
-            document.getElementById("typingPill").classList.remove("show");
-          } else if (data.type === "react") {
-            const msg = state.messages.find(m => m.id === data.mid);
-            if (msg) {
-              msg.reactions = msg.reactions || {};
-              msg.reactions[data.emoji] = (msg.reactions[data.emoji] || 0) + 1;
-              saveState();
-              renderChat();
-            }
-          } else if (data.type === "custom_q" && data.q) {
-            if (!state.customQuestions.some(x => x.id === data.q.id)) {
-              state.customQuestions.unshift(data.q);
-              saveState();
-              renderProgress();
-              renderMiniList();
-              showToast("الطرف التاني أضاف سؤال خاص ✨");
-            }
-          } else if (data.type === "presence_ping") {
-            const fromName = String(data.name || (localRole === "p1" ? state.names.p2 : state.names.p1));
-            addSystemMessage(`👋 ${fromName} أرسل إشارة حضور: أنا موجود/ة وجاهز/ة للّعب!`);
-            playTone("send");
-            try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch {}
-            showToast(`👋 ${fromName} جاهز/ة هنا!`);
-          } else if (data.type === "typing") {
-            const pill = document.getElementById("typingPill");
-            const partnerName = localRole === "p1" ? state.names.p2 : state.names.p1;
-            pill.textContent = `${partnerName} يكتب الآن...`;
-            pill.classList.add("show");
-            clearTimeout(typingTimer);
-            typingTimer = setTimeout(() => pill.classList.remove("show"), 2000);
-          }
-        });
+        activeConn.on("data", data => handleIncomingData(data));
 
         activeConn.on("close", () => {
           onlineMode = false;
@@ -1900,6 +1997,11 @@
       }
 
       function createOnlineRoom() {
+        const cfg = getSupabaseConfig();
+        if (cfg.url && cfg.key && window.supabase) {
+          const code = String(Math.floor(1000 + Math.random() * 9000));
+          if (connectSupabaseRoom(code, "p1")) return;
+        }
         if (typeof window.Peer !== "function") {
           setOnlineUIStatus("مكتبة الاتصال ما تحملت (تحقق من الإنترنت أو جرّب فتح الملف بالمتصفح).", "err");
           return;
@@ -1937,6 +2039,15 @@
       }
 
       function joinOnlineRoom() {
+        const rawCodeCheck = document.getElementById("joinCodeInput").value.trim().replace(/\s+/g, "");
+        if (!rawCodeCheck) {
+          setOnlineUIStatus("أدخل كود الغرفة أولاً.", "err");
+          return;
+        }
+        const cfg = getSupabaseConfig();
+        if (cfg.url && cfg.key && window.supabase) {
+          if (connectSupabaseRoom(rawCodeCheck, "p2")) return;
+        }
         if (typeof window.Peer !== "function") {
           setOnlineUIStatus("مكتبة الاتصال ما تحملت (تحقق من الإنترنت أو جرّب فتح الملف بالمتصفح).", "err");
           return;
@@ -2665,9 +2776,35 @@
       const tabCreate = document.getElementById("tabCreateRoom");
       const tabJoin = document.getElementById("tabJoinRoom");
 
+      function refreshSbBadge() {
+        const cfg = getSupabaseConfig();
+        const badge = document.getElementById("sbConfigBadge");
+        if (cfg.url && cfg.key) {
+          badge.textContent = "✅ Supabase مفعّل وجاهز";
+          badge.style.color = "#6ee7b7";
+        } else {
+          badge.textContent = "اختياري — إذا ما أضفته يشتغل WebRTC";
+          badge.style.color = "var(--text-muted)";
+        }
+      }
+
+      document.getElementById("btnSaveSb").addEventListener("click", () => {
+        const url = document.getElementById("sbUrlInput").value.trim();
+        const key = document.getElementById("sbKeyInput").value.trim();
+        try {
+          localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+        } catch {}
+        refreshSbBadge();
+        showToast(url && key ? "تم حفظ إعدادات Supabase ✅" : "تم مسح إعدادات Supabase");
+      });
+
       document.getElementById("btnOnline").addEventListener("click", () => {
         const defaultName = localRole === "p2" ? state.names.p2 : state.names.p1;
         document.getElementById("onlineMyName").value = defaultName;
+        const cfg = getSupabaseConfig();
+        document.getElementById("sbUrlInput").value = cfg.url;
+        document.getElementById("sbKeyInput").value = cfg.key;
+        refreshSbBadge();
         onlineModal.classList.add("open");
       });
       document.getElementById("btnCloseOnline").addEventListener("click", () => onlineModal.classList.remove("open"));
