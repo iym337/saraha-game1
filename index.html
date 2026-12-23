@@ -1219,6 +1219,50 @@
       display: block;
     }
 
+    .msg-row.system .msg-bubble {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 7px 14px;
+      border-radius: 999px;
+      box-shadow: none;
+    }
+
+    .ping-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: #fde68a;
+    }
+
+    .ping-btn:hover {
+      background: rgba(245, 158, 11, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .signature-footer {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      padding: 2px 8px 0;
+      flex-shrink: 0;
+      letter-spacing: 0.01em;
+    }
+
+    .signature-footer strong {
+      color: #fda4af;
+      font-weight: 800;
+    }
+
     /* Responsive */
     @media (max-width: 860px) {
       .app-shell {
@@ -1372,17 +1416,23 @@
         <div class="chat-header">
           <div class="chat-header-left">
             <div class="avatar-stack">
-              <div class="avatar-circle avatar-p1" id="avatarP1">أ</div>
-              <div class="avatar-circle avatar-p2" id="avatarP2">ر</div>
+              <div class="avatar-circle avatar-p1" id="avatarP1">ي</div>
+              <div class="avatar-circle avatar-p2" id="avatarP2">م</div>
             </div>
             <div>
-              <div class="chat-title" id="chatTitle">أنا و رفيقتي</div>
+              <div class="chat-title" id="chatTitle">يوسف و ماسة</div>
               <div class="chat-sub" id="chatSub">محادثة صراحة محفوظة محلياً</div>
             </div>
           </div>
-          <div class="turn-indicator" id="turnIndicator">
-            <span class="turn-dot" id="turnDot" style="background: var(--p1);"></span>
-            <span id="turnLabel">دور: أنا</span>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;">
+            <button type="button" class="ping-btn" id="btnPingPresence" title="إرسال إشارة أنك موجود وتأكيد الانضمام">
+              <span>👋</span>
+              <span class="hide-sm">إشارة حضور</span>
+            </button>
+            <div class="turn-indicator" id="turnIndicator">
+              <span class="turn-dot" id="turnDot" style="background: var(--p1);"></span>
+              <span id="turnLabel">دور: يوسف</span>
+            </div>
           </div>
         </div>
 
@@ -1400,10 +1450,10 @@
             <div class="online-identity-badge" id="onlineIdentityBadge"><span class="status-dot online"></span><span id="onlineIdentityText">متصل أونلاين</span></div>
             <div class="sender-toggle" id="senderToggle" role="group" aria-label="اختيار المتحدث">
               <button class="sender-opt p1 active" id="pickP1" type="button">
-                <span>●</span> <span id="pickP1Name">أنا</span>
+                <span>●</span> <span id="pickP1Name">يوسف</span>
               </button>
               <button class="sender-opt p2" id="pickP2" type="button">
-                <span>●</span> <span id="pickP2Name">رفيقتي</span>
+                <span>●</span> <span id="pickP2Name">ماسة</span>
               </button>
             </div>
             <label class="auto-switch-label">
@@ -1419,6 +1469,9 @@
         </div>
       </section>
     </main>
+    <footer class="signature-footer">
+      صُمّم خصيصاً لجلسة صراحة • بتوقيع <strong>المهندس يوسف</strong>
+    </footer>
   </div>
 
   <!-- Edit Names Modal -->
@@ -1428,11 +1481,11 @@
       <p>اكتبوا أسماءكم لتظهر في المحادثة وتبديل الأدوار.</p>
       <div class="field-group">
         <label for="inputNameP1">الاسم الأول</label>
-        <input type="text" class="text-input" id="inputNameP1" maxlength="20" placeholder="أنا" />
+        <input type="text" class="text-input" id="inputNameP1" maxlength="20" placeholder="يوسف" />
       </div>
       <div class="field-group">
         <label for="inputNameP2">الاسم الثاني</label>
-        <input type="text" class="text-input" id="inputNameP2" maxlength="20" placeholder="رفيقتي" />
+        <input type="text" class="text-input" id="inputNameP2" maxlength="20" placeholder="ماسة" />
       </div>
       <div class="modal-actions">
         <button class="btn-secondary" id="btnCloseNames">إلغاء</button>
@@ -1461,7 +1514,7 @@
 
       <div class="field-group">
         <label for="onlineMyName">اسمك بهالغرفة</label>
-        <input type="text" class="text-input" id="onlineMyName" maxlength="20" placeholder="مثلاً: علي أو سارة" />
+        <input type="text" class="text-input" id="onlineMyName" maxlength="20" placeholder="مثلاً: يوسف أو ماسة" />
       </div>
 
       <div class="room-tabs">
@@ -1473,6 +1526,7 @@
         <button type="button" class="btn-primary" id="btnCreateRoom">إنشاء غرفة جديدة وإصدار كود</button>
         <div class="room-code-box" id="hostCodeBox" style="display:none;">
           <span style="font-size:0.78rem;color:var(--text-muted);">ابعث هاد الكود للطرف التاني:</span>
+          <span style="font-size:0.72rem;color:#fcd34d;">مهم: خليك فاتح هي الصفحة ولا تسكر المتصفح لبين ما يدخل الطرف التاني!</span>
           <div class="room-code-value" id="hostCodeValue">----</div>
           <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
             <button type="button" class="btn-secondary" id="btnCopyCode" style="padding:7px 14px;font-size:0.8rem;">📋 نسخ الكود</button>
@@ -1502,7 +1556,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "saraha_sensitive_game_v2";
+      const STORAGE_KEY = "saraha_sensitive_game_v3";
 
       const CATEGORIES = [
         { id: "all", label: "الكل", emoji: "✨" },
@@ -1582,7 +1636,7 @@
       const QUICK_REACTS = ["❤️", "😳", "😂", "🔥", "💔", "👀"];
 
       const defaultState = {
-        names: { p1: "أنا", p2: "رفيقتي" },
+        names: { p1: "يوسف", p2: "ماسة" },
         activeSender: "p1",
         autoSwitch: true,
         category: "embarrassing",
@@ -1607,6 +1661,17 @@
       let currentRoomCode = "";
       let typingTimer = null;
       let lastTypingSent = 0;
+      let joinTimeoutTimer = null;
+      let keepaliveTimer = null;
+      const PEER_CONFIG = {
+        config: {
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+            { urls: "stun:stun.cloudflare.com:3478" }
+          ]
+        }
+      };
 
       function isOnlineConnected() {
         return onlineMode && conn && conn.open;
@@ -1634,14 +1699,14 @@
           const myName = localRole === "p1" ? state.names.p1 : state.names.p2;
           dot.className = "status-dot online";
           btn.classList.add("connected");
-          btnTxt.textContent = "متصل";
-          chatSub.textContent = `اتصال مباشر مع ${partnerName} (غرفة ${currentRoomCode})`;
+          btnTxt.textContent = `انضم ${partnerName}`;
+          chatSub.textContent = `🟢 متصل مباشر مع ${partnerName} (غرفة ${currentRoomCode})`;
           senderToggle.style.display = "none";
           autoLabel.style.display = "none";
           idBadge.style.display = "inline-flex";
           idText.textContent = `أنت: ${myName}`;
           disconnectBtn.style.display = "inline-flex";
-          document.getElementById("turnLabel").textContent = "متصل مباشر";
+          document.getElementById("turnLabel").textContent = `انضمّ ${partnerName}`;
           document.getElementById("turnDot").style.background = "#10b981";
         } else {
           dot.className = peer && !peer.destroyed ? "status-dot waiting" : "status-dot";
@@ -1657,6 +1722,18 @@
         }
       }
 
+      function addSystemMessage(text) {
+        state.messages.push({
+          id: "sys_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          type: "system",
+          sender: "system",
+          text,
+          ts: new Date().toISOString()
+        });
+        saveState();
+        renderChat();
+      }
+
       function sendPacket(payload) {
         if (isOnlineConnected()) {
           try {
@@ -1668,6 +1745,10 @@
       }
 
       function disconnectOnline(silent = false) {
+        clearTimeout(joinTimeoutTimer);
+        clearInterval(keepaliveTimer);
+        joinTimeoutTimer = null;
+        keepaliveTimer = null;
         try { if (conn) conn.close(); } catch {}
         try { if (peer) peer.destroy(); } catch {}
         conn = null;
@@ -1687,8 +1768,15 @@
         state.activeSender = role;
 
         const onOpen = () => {
+          clearTimeout(joinTimeoutTimer);
+          clearInterval(keepaliveTimer);
+          keepaliveTimer = setInterval(() => {
+            if (conn && conn.open) {
+              try { conn.send({ type: "ping" }); } catch {}
+            }
+          }, 8000);
           onlineMode = true;
-          const myName = (document.getElementById("onlineMyName").value.trim() || state.names[role] || (role === "p1" ? "أنا" : "رفيقتي"));
+          const myName = (document.getElementById("onlineMyName").value.trim() || state.names[role] || (role === "p1" ? "يوسف" : "ماسة"));
           state.names[role] = myName;
           saveState();
           sendPacket({ type: "hello", role, name: myName });
@@ -1710,10 +1798,16 @@
 
         activeConn.on("data", data => {
           if (!data || typeof data !== "object") return;
+          if (data.type === "ping") return;
           if (data.type === "hello") {
             const otherRole = data.role === "p1" ? "p1" : "p2";
-            state.names[otherRole] = String(data.name || (otherRole === "p1" ? "الشخص الأول" : "الشخص الثاني")).slice(0, 20);
+            const joinedName = String(data.name || (otherRole === "p1" ? "يوسف" : "ماسة")).slice(0, 20);
+            state.names[otherRole] = joinedName;
             saveState();
+            addSystemMessage(`✅ انضمّ ${joinedName} إلى الغرفة — صرتوا متصلين مباشرة!`);
+            playTone("send");
+            try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch {}
+            showToast(`✅ انضمّ ${joinedName} إلى الغرفة!`);
             updateOnlineBadges();
             renderNamesAndTurn();
             renderChat();
@@ -1777,6 +1871,12 @@
               renderMiniList();
               showToast("الطرف التاني أضاف سؤال خاص ✨");
             }
+          } else if (data.type === "presence_ping") {
+            const fromName = String(data.name || (localRole === "p1" ? state.names.p2 : state.names.p1));
+            addSystemMessage(`👋 ${fromName} أرسل إشارة حضور: أنا موجود/ة وجاهز/ة للّعب!`);
+            playTone("send");
+            try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch {}
+            showToast(`👋 ${fromName} جاهز/ة هنا!`);
           } else if (data.type === "typing") {
             const pill = document.getElementById("typingPill");
             const partnerName = localRole === "p1" ? state.names.p2 : state.names.p1;
@@ -1807,13 +1907,13 @@
         disconnectOnline(true);
         const code = String(Math.floor(1000 + Math.random() * 9000));
         currentRoomCode = code;
-        const myName = document.getElementById("onlineMyName").value.trim() || state.names.p1 || "أنا";
+        const myName = document.getElementById("onlineMyName").value.trim() || state.names.p1 || "يوسف";
         state.names.p1 = myName;
         saveState();
 
         setOnlineUIStatus("جاري إنشاء الغرفة وتوليد الكود...");
         try {
-          peer = new window.Peer(ROOM_PREFIX + code);
+          peer = new window.Peer(ROOM_PREFIX + code, PEER_CONFIG);
         } catch {
           setOnlineUIStatus("تعذّر بدء الاتصال من هذا المتصفح.", "err");
           return;
@@ -1848,13 +1948,13 @@
         }
         disconnectOnline(true);
         currentRoomCode = rawCode;
-        const myName = document.getElementById("onlineMyName").value.trim() || state.names.p2 || "رفيقتي";
+        const myName = document.getElementById("onlineMyName").value.trim() || state.names.p2 || "ماسة";
         state.names.p2 = myName;
         saveState();
 
         setOnlineUIStatus(`جاري الاتصال بالغرفة ${rawCode}...`);
         try {
-          peer = new window.Peer();
+          peer = new window.Peer(PEER_CONFIG);
         } catch {
           setOnlineUIStatus("تعذّر بدء الاتصال من هذا المتصفح.", "err");
           return;
@@ -1864,6 +1964,12 @@
           const outConn = peer.connect(ROOM_PREFIX + rawCode, { reliable: true });
           wireConnection(outConn, "p2");
           updateOnlineBadges();
+          clearTimeout(joinTimeoutTimer);
+          joinTimeoutTimer = setTimeout(() => {
+            if (!isOnlineConnected()) {
+              setOnlineUIStatus("طوّل الاتصال وما ردّت الغرفة. تأكد إن الطرف التاني فاتح الصفحة وهلق بنفس اللحظة، أو جرّبوا كود جديد أو Wi-Fi/بيانات تانية.", "err");
+            }
+          }, 15000);
         });
 
         peer.on("error", err => {
@@ -1997,7 +2103,8 @@
         pick2.classList.toggle("active", state.activeSender === "p2");
 
         if (isOnlineConnected()) {
-          document.getElementById("turnLabel").textContent = "متصل مباشر";
+          const partnerName = localRole === "p1" ? state.names.p2 : state.names.p1;
+          document.getElementById("turnLabel").textContent = `انضمّ ${partnerName}`;
           document.getElementById("turnDot").style.background = "#10b981";
         } else {
           const activeName = state.activeSender === "p1" ? p1 : p2;
@@ -2142,6 +2249,11 @@
         }
 
         container.innerHTML = state.messages.map(msg => {
+          if (msg.type === "system") {
+            return `<div class="msg-row system" data-mid="${msg.id}">
+              <div class="msg-bubble">${escapeHtml(msg.text)}</div>
+            </div>`;
+          }
           const senderName = msg.sender === "p1" ? state.names.p1 : state.names.p2;
           const isQ = msg.type === "question";
           const meta = isQ ? (CAT_META[msg.cat] || CAT_META.custom) : null;
@@ -2520,8 +2632,8 @@
       });
       document.getElementById("btnCloseNames").addEventListener("click", () => namesModal.classList.remove("open"));
       document.getElementById("btnSaveNames").addEventListener("click", () => {
-        const n1 = document.getElementById("inputNameP1").value.trim() || "أنا";
-        const n2 = document.getElementById("inputNameP2").value.trim() || "رفيقتي";
+        const n1 = document.getElementById("inputNameP1").value.trim() || "يوسف";
+        const n2 = document.getElementById("inputNameP2").value.trim() || "ماسة";
         state.names = { p1: n1, p2: n2 };
         saveState();
         namesModal.classList.remove("open");
@@ -2574,6 +2686,21 @@
       document.getElementById("btnCreateRoom").addEventListener("click", createOnlineRoom);
       document.getElementById("btnJoinRoom").addEventListener("click", joinOnlineRoom);
       document.getElementById("btnDisconnectRoom").addEventListener("click", () => disconnectOnline(false));
+      document.getElementById("btnPingPresence").addEventListener("click", () => {
+        const who = isOnlineConnected()
+          ? state.names[localRole]
+          : (state.activeSender === "p1" ? state.names.p1 : state.names.p2);
+        if (isOnlineConnected()) {
+          sendPacket({ type: "presence_ping", name: who });
+          addSystemMessage(`👋 أرسلت إشارة حضور باسم ${who}`);
+          playTone("send");
+          showToast("تم إرسال إشارة الحضور للطرف التاني 👋");
+        } else {
+          addSystemMessage(`👋 ${who} موجود/ة وجاهز/ة للعب (الوضع المحلي)`);
+          playTone("send");
+          showToast(`تم تسجيل حضور ${who} 👋`);
+        }
+      });
 
       document.getElementById("btnCopyCode").addEventListener("click", () => {
         if (!currentRoomCode) return;
@@ -2622,6 +2749,12 @@
           onlineModal.classList.add("open");
         }
       } catch {}
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && peer && peer.disconnected && !peer.destroyed) {
+          try { peer.reconnect(); } catch {}
+        }
+      });
 
       // Init
       renderAll();
